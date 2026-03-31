@@ -171,6 +171,14 @@ class LTXVEmptyLatentAudio(io.ComfyNode):
 
 class LTXAVTextEncoderLoader(io.ComfyNode):
     @classmethod
+    def _device_options(cls):
+        options = ["default", "cpu"]
+        if torch.cuda.is_available():
+            for i in range(torch.cuda.device_count()):
+                options.append(f"cuda:{i}")
+        return options
+
+    @classmethod
     def define_schema(cls) -> io.Schema:
         return io.Schema(
             node_id="LTXAVTextEncoderLoader",
@@ -188,7 +196,7 @@ class LTXAVTextEncoderLoader(io.ComfyNode):
                 ),
                 io.Combo.Input(
                     "device",
-                    options=["default", "cpu"],
+                    options=cls._device_options(),
                     advanced=True,
                 )
             ],
@@ -205,6 +213,9 @@ class LTXAVTextEncoderLoader(io.ComfyNode):
         model_options = {}
         if device == "cpu":
             model_options["load_device"] = model_options["offload_device"] = torch.device("cpu")
+        elif device.startswith("cuda:"):
+            cuda_device = torch.device(device)
+            model_options["load_device"] = model_options["offload_device"] = cuda_device
 
         clip = comfy.sd.load_clip(ckpt_paths=[clip_path1, clip_path2], embedding_directory=folder_paths.get_folder_paths("embeddings"), clip_type=clip_type, model_options=model_options)
         return io.NodeOutput(clip)
